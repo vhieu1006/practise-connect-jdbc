@@ -12,45 +12,24 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Properties;
 
+import config.Database;
 import entity.User;
 
 public class UserDAO {
-	
-private final String url="jdbc:sqlserver://localhost:1433;databaseName=Account Management;encrypt=true;trustServerCertificate=true";
-private String dbAccount;
-private String dbPass;
 //Constructor
 public UserDAO() {
-	loadDbConfig();
-	try {
-		Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
-		
-	} catch (ClassNotFoundException e) {
-		e.printStackTrace();
-	}
+	Database.loadDbConfig();;
 }
-private void loadDbConfig() {
-    Properties props = new Properties();
-    try (InputStream input = new FileInputStream("db.properties")) {
-        props.load(input);
-    } catch (IOException e) {
-        e.printStackTrace();
-    }
-    this.dbAccount = props.getProperty("db.user", "sa");
-    this.dbPass = props.getProperty("db.password", "");
-}
-//Get connection data method
-private Connection getConnection() throws SQLException {
-	return DriverManager.getConnection(url,dbAccount,dbPass);
-}
+
 // check login whether your account already exit ?
 public boolean checkLogin(User user) {
 	//prepare query statement 
-	String selectSql="Select 1 from account2 where account=?";
-	try(Connection conn=getConnection();
+	String selectSql="Select 1 from account2 where account=? and password=?";
+	try(Connection conn=Database.getConnection();
 		PreparedStatement checkloginPstmt=conn.prepareStatement(selectSql);)
 	{
 		checkloginPstmt.setString(1,user.getAccount());
+		checkloginPstmt.setString(2,user.getPassword());
 		try(ResultSet rs=checkloginPstmt.executeQuery()){
 			if(rs.next()) {
 				return rs.getInt(1)>0;
@@ -66,25 +45,28 @@ public boolean doRegister(User user) {
 	String insertSql="Insert into account2 (name,account,password,gender,country) "
 			+ "values(?,?,?,?,?) ";
 	String selectSql="Select 1 from account2 where account=?";
-	try(Connection conn=getConnection();
-		PreparedStatement checkloginPstmt=conn.prepareStatement(selectSql);
-		PreparedStatement insertPstmt=conn.prepareStatement(insertSql);
+	
+	Object[] registerParams= {
+			user.getName(),
+			user.getAccount(),
+			user.getPassword(),
+			user.getGender(),
+			user.getCountry()
+			};
+	Object[] loginParams= {
+			user.getAccount()
+	};
+	
+	try(Connection conn=Database.getConnection();
+		PreparedStatement checkloginPstmt=Database.createPreparedStatement(selectSql, conn, loginParams);
+		PreparedStatement insertPstmt=Database.createPreparedStatement(insertSql, conn, registerParams);
 		) {
 		//set for check login pstmt
-		checkloginPstmt.setString(1, user.getAccount());
 		try(ResultSet rs=checkloginPstmt.executeQuery()){
 			if(rs.next() && rs.getInt(1)>0) {
 				return false;
 			}
 		}
-		//set for insert pstmt
-
-			insertPstmt.setString(1,user.getName());
-			insertPstmt.setString(2, user.getAccount());
-			insertPstmt.setString(3, user.getPassword());
-			insertPstmt.setString(4, user.getGender());
-			insertPstmt.setString(5, user.getCountry());
-			
 			return insertPstmt.executeUpdate()>0;
 	} catch (Exception e) {
 		e.printStackTrace();
@@ -93,18 +75,24 @@ public boolean doRegister(User user) {
 }
 //For update
 public boolean update(User user) {
-	String updateSql="UPDATE ACCOUNT2 SET name=?,account=?,password=?,gender=?,country=? WHERE id=?";
-	try(Connection conn=getConnection();
-		PreparedStatement updatePstmt=conn.prepareStatement(updateSql)
+	String updateQuery="UPDATE ACCOUNT2 SET name=?,account=?,password=?,gender=?,country=? WHERE id=?";
+	
+	Object[] updateParams= {
+			user.getName(),
+			user.getAccount(),
+			user.getPassword(),
+			user.getGender(),
+			user.getCountry(),
+			user.getId()
+			};
+	
+	try(Connection conn=Database.getConnection();
+		PreparedStatement updatePstmt=Database.createPreparedStatement(updateQuery, conn, updateParams)
 		){
-		updatePstmt.setString(1, user.getName());
-		updatePstmt.setString(2, user.getAccount());
-		updatePstmt.setString(3, user.getPassword());
-		updatePstmt.setString(4, user.getGender());
-		updatePstmt.setString(5, user.getCountry());
-		updatePstmt.setInt(6, user.getId());
+		
 		return updatePstmt.executeUpdate()>0;
-	} catch (Exception e) {
+	} catch (SQLException e) {
+//		System.err.println("Database error: "+e.getMessage());
 		e.printStackTrace();
 	}
 	return false;
@@ -113,7 +101,7 @@ public boolean update(User user) {
 //For delete
 public boolean delete(int id){
 	String deleteQuery="Delete account2 where id=?";
-	try(Connection conn=getConnection();
+	try(Connection conn=Database.getConnection();
 		PreparedStatement deletePstmt=conn.prepareStatement(deleteQuery);
 			) {
 		deletePstmt.setInt(1, id);
@@ -127,7 +115,7 @@ public boolean delete(int id){
 public ArrayList<User> getAllUsers() {
 	ArrayList<User> list = new ArrayList<>();
 	String selectQuery="Select id,name,account,password,gender,country from account2  ";
-	try(Connection conn=getConnection();
+	try(Connection conn=Database.getConnection();
 		PreparedStatement pstmt=conn.prepareStatement(selectQuery);	
 		){
 		//Result set to get data
@@ -149,16 +137,5 @@ public ArrayList<User> getAllUsers() {
 	}
 	return null;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 }

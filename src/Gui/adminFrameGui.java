@@ -129,9 +129,6 @@ public void Components() {
 			dispose();
 		}
 	});
-	
-	
-	
 }
 
 
@@ -179,12 +176,9 @@ private void handleAdd() {
 	genderPanel.add(male);
 	genderPanel.add(female);
 //country panel
-
 	//country box
 	JComboBox<String>countryBox=new JComboBox<String>(country);
-	//add
-	
-	
+	//Message
 	Object[]message= {"Họ và tên",tfname,
 					 "Tài khoản",tfaccount,
 					 "Mật khẩu",tfpassword,
